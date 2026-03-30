@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sky Matrix Planner</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 1200px;
+            margin: auto;
+            background: #f7f7f7;
+        }
+
+        h1, h2, h3 {
+            margin-bottom: 10px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            background: white;
+        }
+
+        th, td {
+            border: 1px solid #d9d9d9;
+            padding: 10px;
+            text-align: center;
+        }
+
+        th {
+            background: #ececec;
+        }
+
+        td:first-child {
+            font-weight: bold;
+        }
+
+        input[type="number"], select {
+            padding: 6px;
+            width: 90px;
+        }
+
+        .btn {
+            padding: 12px 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+
+        .btn-primary {
+            background: #2d6cdf;
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #999;
+            color: white;
+        }
+
+        .result-box {
+            background: #fafafa;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+
+        .error {
+            color: #b00020;
+            font-weight: bold;
+        }
+
+        .success {
+            color: #0a7a26;
+            font-weight: bold;
+        }
+
+        .small {
+            font-size: 14px;
+            color: #555;
+        }
+
+        ul {
+            margin-top: 8px;
+        }
+
+        .box-title {
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 6px;
+            font-weight: bold;
+        }
+
+        .box-a { background: #ffdddd; }
+        .box-b { background: #ddf0dd; }
+        .box-c { background: #dde9fb; }
+
+        .keep {
+            color: #0a7a26;
+            font-weight: bold;
+        }
+
+        .move {
+            color: #a05a00;
+            font-weight: bold;
+        }
+
+        .change {
+            color: #a05a00;
+            font-weight: bold;
+        }
+
+        .nochange {
+            color: #0a7a26;
+            font-weight: bold;
+        }
+
+        .setup-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .setup-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Sky Matrix Planner</h1>
+
+    <div class="card">
+        <h2>Choose required Sky source for each TV</h2>
+        <p class="small">Each TV must be on exactly one Sky source.</p>
+        <table id="tvTable">
+            <thead>
+                <tr>
+                    <th>TV</th>
+                    <th>Sky 1</th>
+                    <th>Sky 2</th>
+                    <th>Sky 3</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+
+        <div style="margin-top:20px;">
+            <button class="btn btn-primary" onclick="calculatePlan()">Calculate Plan</button>
+            <button class="btn btn-secondary" onclick="resetSelections()">Reset TVs to Sky 1</button>
+        </div>
+    </div>
+
+    <div class="setup-grid">
+        <div class="card">
+            <h2>Current patching</h2>
+            <p class="small">Enter what TV number is currently plugged into each top port.</p>
+            <table id="currentPatchTable">
+                <thead>
+                    <tr>
+                        <th>Box</th>
+                        <th>Top Port</th>
+                        <th>Current TV</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>Current matrix settings</h2>
+            <p class="small">Enter what each box is currently set to.</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Box</th>
+                        <th>Current Sky</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Box A</td>
+                        <td>
+                            <select id="matrixA">
+                                <option value="1">Sky 1</option>
+                                <option value="2">Sky 2</option>
+                                <option value="3">Sky 3</option>
+                            </select>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Box B</td>
+                        <td>
+                            <select id="matrixB">
+                                <option value="1">Sky 1</option>
+                                <option value="2">Sky 2</option>
+                                <option value="3">Sky 3</option>
+                            </select>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Box C</td>
+                        <td>
+                            <select id="matrixC">
+                                <option value="1">Sky 1</option>
+                                <option value="2">Sky 2</option>
+                                <option value="3">Sky 3</option>
+                            </select>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Result</h2>
+        <div id="result"></div>
+    </div>
+
+    <script>
+        const tvs = [1, 2, 3, 4, 5, 6, 7, 9, 10, 13, 17];
+
+        const boxes = [
+            { name: "Box A", key: "A", ports: [1, 2, 3], capacity: 3, colourClass: "box-a" },
+            { name: "Box B", key: "B", ports: [5, 6, 7, 8], capacity: 4, colourClass: "box-b" },
+            { name: "Box C", key: "C", ports: [9, 10, 11, 12], capacity: 4, colourClass: "box-c" }
+        ];
+
+        const starterPatch = {
+            1: 9,
+            2: 3,
+            3: 5,
+            5: 1,
+            6: 4,
+            7: 2,
+            8: 13,
+            9: 6,
+            10: 7,
+            11: 17,
+            12: 10
+        };
+
+        function buildTvTable() {
+            const tbody = document.querySelector("#tvTable tbody");
+            tbody.innerHTML = "";
+
+            tvs.forEach(tv => {
+                const row = document.createElement("tr");
+                row.innerHTML = `
+                    <td>${tv}</td>
+                    <td><input type="checkbox" data-tv="${tv}" data-sky="1" checked></td>
+                    <td><input type="checkbox" data-tv="${tv}" data-sky="2"></td>
+                    <td><input type="checkbox" data-tv="${tv}" data-sky="3"></td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            const checkboxes = document.querySelectorAll('#tvTable input[type="checkbox"]');
+            checkboxes.forEach(cb => {
+                cb.addEventListener("change", function () {
+                    const tv = this.dataset.tv;
+                    const rowBoxes = document.querySelectorAll(`#tvTable input[data-tv="${tv}"]`);
+
+                    if (this.checked) {
+                        rowBoxes.forEach(box => {
+                            if (box !== this) box.checked = false;
+                        });
+                    } else {
+                        const anyChecked = Array.from(rowBoxes).some(box => box.checked);
+                        if (!anyChecked) {
+                            this.checked = true;
+                        }
+                    }
+                });
+            });
+        }
+
+        function buildCurrentPatchTable() {
+            const tbody = document.querySelector("#currentPatchTable tbody");
+            tbody.innerHTML = "";
+
+            boxes.forEach(box => {
+                box.ports.forEach(port => {
+                    const row = document.createElement("tr");
+                    row.innerHTML = `
+                        <td>${box.name}</td>
+                        <td>${port}</td>
+                        <td>
+                            <input type="number" min="1" step="1" id="port-${port}" value="${starterPatch[port] || ''}">
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            });
+        }
+
+        function resetSelections() {
+            tvs.forEach(tv => {
+                document.querySelector(`#tvTable input[data-tv="${tv}"][data-sky="1"]`).checked = true;
+                document.querySelector(`#tvTable input[data-tv="${tv}"][data-sky="2"]`).checked = false;
+                document.querySelector(`#tvTable input[data-tv="${tv}"][data-sky="3"]`).checked = false;
+            });
+            document.getElementById("result").innerHTML = "";
+        }
+
+        function getSelections() {
+            const assignments = {};
+            const invalid = [];
+
+            tvs.forEach(tv => {
+                const rowBoxes = document.querySelectorAll(`#tvTable input[data-tv="${tv}"]`);
+                const checked = Array.from(rowBoxes).filter(box => box.checked);
+
+                if (checked.length !== 1) {
+                    invalid.push(tv);
+                } else {
+                    assignments[tv] = parseInt(checked[0].dataset.sky, 10);
+                }
+            });
+
+            return { assignments, invalid };
+        }
+
+        function getCurrentPatch() {
+            const patch = {};
+            const seen = new Set();
+            const errors = [];
+
+            for (const box of boxes) {
+                for (const port of box.ports) {
+                    const raw = document.getElementById(`port-${port}`).value.trim();
+                    const tv = parseInt(raw, 10);
+
+                    if (!raw || Number.isNaN(tv)) {
+                        errors.push(`Top port ${port} is blank or invalid.`);
+                        continue;
+                    }
+
+                    if (!tvs.includes(tv)) {
+                        errors.push(`Top port ${port} has TV ${tv}, which is not in the valid TV list.`);
+                        continue;
+                    }
+
+                    if (seen.has(tv)) {
+                        errors.push(`TV ${tv} is entered more than once in the current patching.`);
+                        continue;
+                    }
+
+                    seen.add(tv);
+                    patch[port] = tv;
+                }
+            }
+
+            if (seen.size !== tvs.length) {
+                const missing = tvs.filter(tv => !seen.has(tv));
+                if (missing.length > 0) {
+                    errors.push(`These TVs are missing from the current patching: ${missing.join(", ")}.`);
+                }
+            }
+
+            return { patch, errors };
+        }
+
+        function getCurrentMatrix() {
+            return {
+                A: parseInt(document.getElementById("matrixA").value, 10),
+                B: parseInt(document.getElementById("matrixB").value, 10),
+                C: parseInt(document.getElementById("matrixC").value, 10)
+            };
+        }
+
+        function groupTvsBySky(assignments) {
+            const grouped = { 1: [], 2: [], 3: [] };
+
+            for (const tv of tvs) {
+                grouped[assignments[tv]].push(tv);
+            }
+
+            return grouped;
+        }
+
+        function countBySky(grouped) {
+            return {
+                1: grouped[1].length,
+                2: grouped[2].length,
+                3: grouped[3].length
+            };
+        }
+
+        function allBoxSkyAssignments() {
+            const skies = [1, 2, 3];
+            const results = [];
+
+            for (const a of skies) {
+                for (const b of skies) {
+                    for (const c of skies) {
+                        results.push({ A: a, B: b, C: c });
+                    }
+                }
+            }
+
+            return results;
+        }
+
+        function capacitiesForAssignment(assignment) {
+            const caps = { 1: 0, 2: 0, 3: 0 };
+
+            boxes.forEach(box => {
+                caps[assignment[box.key]] += box.capacity;
+            });
+
+            return caps;
+        }
+
+        function isFeasible(grouped, assignment) {
+            const counts = countBySky(grouped);
+            const caps = capacitiesForAssignment(assignment);
+            return counts[1] <= caps[1] && counts[2] <= caps[2] && counts[3] <= caps[3];
+        }
+
+        function getPortsForSky(assignment, sky) {
+            const ports = [];
+            boxes.forEach(box => {
+                if (assignment[box.key] === sky) {
+                    ports.push(...box.ports);
+                }
+            });
+            return ports;
+        }
+
+        function choosePortAssignments(grouped, assignment, currentPatch) {
+            const finalPortToTv = {};
+            const usedTvs = new Set();
+
+            for (const sky of [1, 2, 3]) {
+                const tvSet = new Set(grouped[sky]);
+                const ports = getPortsForSky(assignment, sky);
+
+                ports.forEach(port => {
+                    const currentTv = currentPatch[port];
+                    if (tvSet.has(currentTv) && !usedTvs.has(currentTv)) {
+                        finalPortToTv[port] = currentTv;
+                        usedTvs.add(currentTv);
+                    }
+                });
+
+                const remainingTvs = grouped[sky].filter(tv => !usedTvs.has(tv));
+                const remainingPorts = ports.filter(port => !(port in finalPortToTv));
+
+                for (let i = 0; i < remainingTvs.length; i++) {
+                    finalPortToTv[remainingPorts[i]] = remainingTvs[i];
+                    usedTvs.add(remainingTvs[i]);
+                }
+            }
+
+            let unchangedPatches = 0;
+            for (const port in finalPortToTv) {
+                if (currentPatch[port] === finalPortToTv[port]) {
+                    unchangedPatches++;
+                }
+            }
+
+            return { finalPortToTv, unchangedPatches };
+        }
+
+        function scorePlan(plan, currentMatrix) {
+            let matrixUnchanged = 0;
+            for (const key of ["A", "B", "C"]) {
+                if (plan.assignment[key] === currentMatrix[key]) {
+                    matrixUnchanged++;
+                }
+            }
+
+            return {
+                totalScore: (plan.unchangedPatches * 10) + matrixUnchanged,
+                matrixUnchanged
+            };
+        }
+
+        function findBestPlan(grouped, currentPatch, currentMatrix) {
+            const assignments = allBoxSkyAssignments();
+            let bestPlan = null;
+
+            assignments.forEach(assignment => {
+                if (!isFeasible(grouped, assignment)) return;
+
+                const portPlan = choosePortAssignments(grouped, assignment, currentPatch);
+
+                const tempPlan = {
+                    assignment,
+                    finalPortToTv: portPlan.finalPortToTv,
+                    unchangedPatches: portPlan.unchangedPatches
+                };
+
+                const scoreInfo = scorePlan(tempPlan, currentMatrix);
+
+                tempPlan.matrixUnchanged = scoreInfo.matrixUnchanged;
+                tempPlan.totalScore = scoreInfo.totalScore;
+
+                if (!bestPlan || tempPlan.totalScore > bestPlan.totalScore) {
+                    bestPlan = tempPlan;
+                }
+            });
+
+            return bestPlan;
+        }
+
+        function renderResult(plan, grouped, currentPatch, currentMatrix) {
+            const result = document.getElementById("result");
+
+            if (!plan) {
+                result.innerHTML = `
+                    <p class="error">No valid plan found for that selection.</p>
+                    <p>The requested TVs cannot be arranged within the box capacities.</p>
+                `;
+                return;
+            }
+
+            let patchMoves = 0;
+            for (const port in plan.finalPortToTv) {
+                if (plan.finalPortToTv[port] !== currentPatch[port]) {
+                    patchMoves++;
+                }
+            }
+
+            let matrixChanges = 0;
+            for (const key of ["A", "B", "C"]) {
+                if (plan.assignment[key] !== currentMatrix[key]) {
+                    matrixChanges++;
+                }
+            }
+
+            let html = `
+                <p class="success">Valid plan found.</p>
+                <p><strong>Patch leads to move:</strong> ${patchMoves}</p>
+                <p><strong>Matrix changes needed:</strong> ${matrixChanges}</p>
+            `;
+
+            html += `
+                <div class="result-box">
+                    <h3>Matrix instructions</h3>
+                    <ul>
+                        <li>
+                            <strong>Box A</strong>: currently Sky ${currentMatrix.A} → required Sky ${plan.assignment.A}
+                            ${currentMatrix.A === plan.assignment.A
+                                ? `<span class="nochange">(leave as is)</span>`
+                                : `<span class="change">(change required)</span>`}
+                        </li>
+                        <li>
+                            <strong>Box B</strong>: currently Sky ${currentMatrix.B} → required Sky ${plan.assignment.B}
+                            ${currentMatrix.B === plan.assignment.B
+                                ? `<span class="nochange">(leave as is)</span>`
+                                : `<span class="change">(change required)</span>`}
+                        </li>
+                        <li>
+                            <strong>Box C</strong>: currently Sky ${currentMatrix.C} → required Sky ${plan.assignment.C}
+                            ${currentMatrix.C === plan.assignment.C
+                                ? `<span class="nochange">(leave as is)</span>`
+                                : `<span class="change">(change required)</span>`}
+                        </li>
+                    </ul>
+                </div>
+            `;
+
+            boxes.forEach(box => {
+                html += `
+                    <div class="result-box">
+                        <div class="box-title ${box.colourClass}">
+                            ${box.name} (Top ports: ${box.ports.join(", ")}) → Sky ${plan.assignment[box.key]}
+                        </div>
+                        <ul>
+                `;
+
+                box.ports.forEach(port => {
+                    const currentTv = currentPatch[port];
+                    const requiredTv = plan.finalPortToTv[port];
+
+                    html += `
+                        <li>
+                            Top <strong>${port}</strong>: currently TV <strong>${currentTv}</strong> → required TV <strong>${requiredTv}</strong>
+                            ${currentTv === requiredTv
+                                ? `<span class="keep">(leave as is)</span>`
+                                : `<span class="move">(move lead)</span>`}
+                        </li>
+                    `;
+                });
+
+                html += `
+                        </ul>
+                    </div>
+                `;
+            });
+
+            html += `
+                <div class="result-box">
+                    <h3>TV summary</h3>
+                    <ul>
+                        <li><strong>Sky 1:</strong> ${grouped[1].join(", ") || "None"}</li>
+                        <li><strong>Sky 2:</strong> ${grouped[2].join(", ") || "None"}</li>
+                        <li><strong>Sky 3:</strong> ${grouped[3].join(", ") || "None"}</li>
+                    </ul>
+                </div>
+            `;
+
+            result.innerHTML = html;
+        }
+
+        function calculatePlan() {
+            const result = document.getElementById("result");
+            const { assignments, invalid } = getSelections();
+
+            if (invalid.length > 0) {
+                result.innerHTML = `
+                    <p class="error">Selection error for TVs: ${invalid.join(", ")}.</p>
+                    <p>Each TV must have exactly one Sky source selected.</p>
+                `;
+                return;
+            }
+
+            const { patch, errors } = getCurrentPatch();
+            if (errors.length > 0) {
+                result.innerHTML = `
+                    <p class="error">Current setup has errors:</p>
+                    <ul>${errors.map(e => `<li>${e}</li>`).join("")}</ul>
+                `;
+                return;
+            }
+
+            const currentMatrix = getCurrentMatrix();
+            const grouped = groupTvsBySky(assignments);
+            const bestPlan = findBestPlan(grouped, patch, currentMatrix);
+
+            renderResult(bestPlan, grouped, patch, currentMatrix);
+        }
+
+        buildTvTable();
+        buildCurrentPatchTable();
+    </script>
+</body>
+</html>
